@@ -1,10 +1,20 @@
 import OpenAI from 'openai';
 
-const openai = new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY,
-});
+let openaiClient: OpenAI | null = null;
+
+function getOpenAIClient() {
+    if (!openaiClient) {
+        const apiKey = process.env.OPENAI_API_KEY;
+        if (!apiKey) {
+            throw new Error('OPENAI_API_KEY is missing. Please set it in your environment variables.');
+        }
+        openaiClient = new OpenAI({ apiKey });
+    }
+    return openaiClient;
+}
 
 export async function transcribeAudio(file: File) {
+    const openai = getOpenAIClient();
     // OpenAI SDK prefers a Buffer or a stream in Node.js environments
     // openai.toFile converts the file appropriately
     const transcription = await openai.audio.transcriptions.create({
@@ -15,6 +25,7 @@ export async function transcribeAudio(file: File) {
 }
 
 export async function summarizeTranscript(transcript: string) {
+    const openai = getOpenAIClient();
     const response = await openai.chat.completions.create({
         model: 'gpt-4o-mini',
         messages: [

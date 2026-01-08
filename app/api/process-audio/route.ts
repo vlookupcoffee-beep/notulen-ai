@@ -1,6 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { transcribeAudio, summarizeTranscript } from '@/lib/ai';
 
+export const config = {
+    api: {
+        bodyParser: {
+            sizeLimit: '10mb',
+        },
+    },
+};
+
+export const maxDuration = 60; // Set timeout to 60 seconds (requires Vercel Pro, but good to have)
+
 export async function POST(req: NextRequest) {
     try {
         console.log('Incoming request to /api/process-audio');
