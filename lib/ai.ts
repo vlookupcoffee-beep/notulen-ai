@@ -1,42 +1,44 @@
-import OpenAI from 'openai';
+import Groq from 'groq-sdk';
 
-let openaiClient: OpenAI | null = null;
+let groqClient: Groq | null = null;
 
-function getOpenAIClient() {
-    if (!openaiClient) {
-        const apiKey = process.env.OPENAI_API_KEY;
+function getGroqClient() {
+    if (!groqClient) {
+        const apiKey = process.env.GROQ_API_KEY;
         if (!apiKey) {
-            throw new Error('OPENAI_API_KEY is missing. Please set it in your environment variables.');
+            throw new Error('GROQ_API_KEY is missing. Please set it in your environment variables.');
         }
-        openaiClient = new OpenAI({ apiKey });
+        groqClient = new Groq({ apiKey });
     }
-    return openaiClient;
+    return groqClient;
 }
 
 export async function transcribeAudio(file: File) {
-    const openai = getOpenAIClient();
-    // OpenAI SDK prefers a Buffer or a stream in Node.js environments
-    // openai.toFile converts the file appropriately
-    const transcription = await openai.audio.transcriptions.create({
-        file: await OpenAI.toFile(Buffer.from(await file.arrayBuffer()), file.name),
-        model: 'whisper-1',
+    const groq = getGroqClient();
+
+    // Groq transcription requires a specific File-like object or Buffer
+    const transcription = await groq.audio.transcriptions.create({
+        file: file,
+        model: 'whisper-large-v3',
     });
     return transcription.text;
 }
 
 export async function summarizeTranscript(transcript: string) {
-    const openai = getOpenAIClient();
-    const response = await openai.chat.completions.create({
-        model: 'gpt-4o-mini',
+    const groq = getGroqClient();
+    const response = await groq.chat.completions.create({
+        model: 'llama-3.3-70b-specdec',
         messages: [
             {
                 role: 'system',
                 content: `Anda adalah asisten notulen profesional. Tugas Anda adalah menganalisis transkrip percakapan rapat dan mengekstrak poin-poin penting dalam format JSON yang rapi. 
         Harap identifikasi:
-        1. Ringkasan singkat pertemuan.
-        2. Keputusan yang diambil (decisions).
-        3. Daftar tindakan lanjut (action_items) beserta PIC (jika ada).
-        4. Status proyek atau progres lapangan yang dilaporkan.`
+        1. Ringkasan singkat pertemuan (summary).
+        2. Keputusan yang diambil (decisions - dalam bentuk array string).
+        3. Daftar tindakan lanjut (action_items - array object dengan properti 'task' dan 'pic').
+        4. Status proyek atau progres lapangan yang dilaporkan (project_progress).
+        
+        WAJIB mengembalikan hanya dalam format JSON valid.`
             },
             {
                 role: 'user',
