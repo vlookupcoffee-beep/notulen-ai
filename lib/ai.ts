@@ -27,7 +27,7 @@ export async function transcribeAudio(file: File) {
 export async function summarizeTranscript(transcript: string) {
     const groq = getGroqClient();
     const response = await groq.chat.completions.create({
-        model: 'llama-3.3-70b-specdec',
+        model: 'llama-3.3-70b-versatile',
         messages: [
             {
                 role: 'system',
