@@ -14,6 +14,7 @@ export default function Recorder() {
     const [isProcessing, setIsProcessing] = useState(false);
     const [duration, setDuration] = useState(0);
     const [result, setResult] = useState<{ transcript: string; summary: Summary } | null>(null);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
     const mediaRecorder = useRef<MediaRecorder | null>(null);
     const audioChunks = useRef<Blob[]>([]);
@@ -23,22 +24,29 @@ export default function Recorder() {
     const startRecording = async () => {
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            mediaRecorder.current = new MediaRecorder(stream);
+            const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+                ? 'audio/webm;codecs=opus'
+                : 'audio/ogg;codecs=opus';
+
+            mediaRecorder.current = new MediaRecorder(stream, { mimeType });
             audioChunks.current = [];
 
             mediaRecorder.current.ondataavailable = (event) => {
-                audioChunks.current.push(event.data);
+                if (event.data.size > 0) {
+                    audioChunks.current.push(event.data);
+                }
             };
 
             mediaRecorder.current.onstop = async () => {
-                const audioBlob = new Blob(audioChunks.current, { type: 'audio/wav' });
-                await processAudio(audioBlob);
+                const blob = new Blob(audioChunks.current, { type: mediaRecorder.current?.mimeType || 'audio/wav' });
+                await processAudio(blob);
             };
 
             mediaRecorder.current.start();
             setIsRecording(true);
             setDuration(0);
             setResult(null);
+            setErrorMessage(null);
             startTime.current = Date.now();
 
             timerInterval.current = setInterval(() => {
@@ -72,13 +80,16 @@ export default function Recorder() {
                 body: formData,
             });
 
-            if (!response.ok) throw new Error('Gagal memproses audio');
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(errorData.error || `Server error (${response.status})`);
+            }
 
             const data = await response.json();
             setResult(data);
-        } catch (err) {
+        } catch (err: any) {
             console.error('Processing error:', err);
-            alert('Terjadi kesalahan saat memproses rekaman.');
+            setErrorMessage(err.message || 'Terjadi kesalahan saat memproses rekaman.');
         } finally {
             setIsProcessing(false);
         }
@@ -169,6 +180,12 @@ export default function Recorder() {
                     >
                         {isRecording ? 'Berhenti Rekam' : 'Mulai Rekaman'}
                     </button>
+
+                    {errorMessage && (
+                        <div style={{ marginTop: '1rem', color: '#ef4444', background: 'rgba(239, 68, 68, 0.1)', padding: '0.75rem', borderRadius: '8px', fontSize: '0.9rem', textAlign: 'center', width: '100%', maxWidth: '300px' }}>
+                            ⚠️ {errorMessage}
+                        </div>
+                    )}
                 </>
             )}
 
